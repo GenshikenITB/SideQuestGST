@@ -1,6 +1,7 @@
 use crate::cache::get_cached_sheet_data;
 use crate::{Data, Error};
 use crate::models::StatsResult;
+use chrono::DateTime;
 use poise::serenity_prelude as serenity;
 use poise::CreateReply;
 use std::collections::HashMap;
@@ -12,14 +13,15 @@ pub fn calculate_stats(
     q_rows: &[Vec<String>], 
     p_rows: &[Vec<String>]
 ) -> StatsResult {
-    let mut quest_map: HashMap<String, (String, String)> = HashMap::new();
+    let mut quest_map: HashMap<String, (String, String, String)> = HashMap::new();
 
     for row in q_rows {
         if row.len() >= 5 {
             let q_id = row[0].clone();
             let title = row[1].clone();
             let organizer = row[4].clone();
-            quest_map.insert(q_id, (title, organizer));
+            let deadline_iso = row.get(8).map(|v| v.as_str()).unwrap_or("").to_string();
+            quest_map.insert(q_id, (title, organizer, deadline_iso));
         }
     }
 
@@ -36,9 +38,13 @@ pub fn calculate_stats(
                 let q_id = row[0].as_str();
                 let mut status = row[3].to_uppercase();
 
-                let (title, organizer) = quest_map.get(q_id)
-                    .map(|(t, o)| (t.as_str(), o.as_str()))
-                    .unwrap_or(("Unknown Quest", "-"));
+                let (title, organizer, deadline_iso) = quest_map.get(q_id)
+                    .map(|(t, o, d)| (t.as_str(), o.as_str(), 
+                        DateTime::parse_from_rfc3339(&d)
+                            .unwrap()
+                            .timestamp()
+                        ))
+                    .unwrap_or(("Unknown Quest", "-", 0));
 
                 if status.contains("COMPLETED") || status.contains("VERIFIED") {
                     completed += 1;
@@ -48,8 +54,8 @@ pub fn calculate_stats(
                     status = "ON PROGRESS".to_string();
                     active += 1;
                     list_str.push_str(&format!(
-                        "**{}**\n├ 🆔 ID: `{}`\n├ 🛡️ Organizer: {}\n└ 📌 Status: `{}`\n\n", 
-                        title, q_id, organizer, status
+                        "**{}**\n├ 🆔 ID: `{}`\n├ 🛡️ Organizer: `{}`\n├ ⏰ Deadline: `{}`\n└ 📌 Status: `{}`\n\n", 
+                        title, q_id, organizer, deadline_iso, status
                     ));
                 }
             }
