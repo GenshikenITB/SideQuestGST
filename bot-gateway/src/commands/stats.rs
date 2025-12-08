@@ -54,7 +54,7 @@ pub fn calculate_stats(
                     status = "ON PROGRESS".to_string();
                     active += 1;
                     list_str.push_str(&format!(
-                        "**{}**\n├ 🆔 ID: `{}`\n├ 🛡️ Organizer: `{}`\n├ ⏰ Deadline: `{}`\n└ 📌 Status: `{}`\n\n", 
+                        "**{}**\n├ 🆔 ID: `{}`\n├ 🛡️ Organizer: `{}`\n├ ⏰ Deadline: `<t:{}:f>`\n└ 📌 Status: `{}`\n\n", 
                         title, q_id, organizer, deadline_iso, status
                     ));
                 }
