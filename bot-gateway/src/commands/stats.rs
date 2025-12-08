@@ -120,8 +120,8 @@ mod tests {
         let user_id = "user123";
         
         let q_rows = vec![
-            vec!["q1".into(), "Quest 1".into(), "Cat".into(), "5".into(), "Div A".into()],
-            vec!["q2".into(), "Quest 2".into(), "Cat".into(), "5".into(), "Div B".into()],
+            vec!["q1".into(), "Quest 1".into(), "Cat".into(), "5".into(), "Div A".into(), "2025-12-02T18:00:00+07:00".into(), "Plat".into(), "Desc".into(), "2025-12-02T20:00:00+07:00".into()],
+            vec!["q2".into(), "Quest 2".into(), "Cat".into(), "5".into(), "Div B".into(), "2025-12-02T18:00:00+07:00".into(), "Plat".into(), "Desc".into(), "2025-12-02T20:00:00+07:00".into()],
         ];
 
         let p_rows = vec![
