@@ -661,7 +661,7 @@ pub async fn delete(
             .map(|id| RoleId::new(id))
             .unwrap_or(ctx.data().participant_role_id);
 
-        let message = format!("<@&{}> a quest `{}` with id `{}` has been deleted!", quest_name, quest_id, ping_role);
+        let message = format!("<@&{}> a quest `{}` with id `{}` has been deleted!", ping_role, quest_name, quest_id);
 
         if let Some(channel_id) = config.announcement_channel_id {
             let target_channel = ChannelId::new(channel_id);
