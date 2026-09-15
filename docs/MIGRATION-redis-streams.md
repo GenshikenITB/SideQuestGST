@@ -79,10 +79,17 @@ Stream/group/consumer names are constants in `sheet-worker/src/main.rs`
 
 ## ARM note
 
-With librdkafka gone, the bots are pure-Rust and cross-compile without a
-sysroot:
+With librdkafka gone, the bots are pure Rust and cross-compile without a
+sysroot — `cargo check --target aarch64-unknown-linux-gnu` passes for the whole
+workspace with nothing but a target C compiler for `ring`.
 
-```bash
-rustup target add aarch64-unknown-linux-gnu
-cargo build --release --target aarch64-unknown-linux-gnu -p gst-quest-bot -p gst-sheet-worker
-```
+**Interpreter caveat (verified):** the nix cross-gcc produces binaries whose
+`.interp` points into the nix store (`/nix/store/…/ld-linux-aarch64.so.1`),
+which does not exist on Armbian. For deployable binaries use one of:
+
+- `cargo-zigbuild`: `cargo zigbuild --release --target aarch64-unknown-linux-gnu.2.31`
+  (emits a standard `/lib/ld-linux-aarch64.so.1` interpreter), or
+- fully static musl: `--target aarch64-unknown-linux-musl` (no interpreter at
+  all), or
+- `patchelf --set-interpreter /lib/ld-linux-aarch64.so.1` on the nix-built
+  binary as a one-off fixup.
