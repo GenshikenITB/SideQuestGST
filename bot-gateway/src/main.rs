@@ -1,5 +1,5 @@
 mod models;
-mod kafka;
+mod events;
 mod commands {
     pub mod quest;
     pub mod admin;
@@ -13,8 +13,6 @@ mod api;
 mod cache;
 
 use poise::serenity_prelude as serenity;
-use rdkafka::config::ClientConfig;
-use rdkafka::producer::FutureProducer;
 use redis::Client as RedisClient;
 use tokio::spawn;
 use std::{env, net::{SocketAddr}};
@@ -26,7 +24,6 @@ use crate::api::start_server;
 pub type HubType = Sheets<hyper_rustls::HttpsConnector<hyper::client::HttpConnector>>;
 
 pub struct Data {
-    pub kafka_producer: FutureProducer,
     pub target_guild_id: GuildId,
     pub sheets_hub: HubType,
     pub google_sheet_id: String,
@@ -49,7 +46,6 @@ async fn main() {
     let quest_giver_id = serenity::RoleId::new(quest_giver_str.parse().expect("Invalid Quest Giver ID"));
     let quest_participant_str = env::var("QUEST_PARTICIPANT_ID").expect("missing QUEST_PARTICIPANT_ID");
     let quest_participant_id = serenity::RoleId::new(quest_participant_str.parse().expect("Invalid Quest Participant ID"));
-    let brokers = env::var("KAFKA_BROKERS").unwrap_or("kafka:9092".to_string());
 
     let redis_url = env::var("REDIS_URL").expect("missing REDIS_URL");
     let redis_client = RedisClient::open(redis_url).expect("Invalid Redis URL");
@@ -71,17 +67,10 @@ async fn main() {
         auth,
     );
 
-    let producer: FutureProducer = ClientConfig::new()
-        .set("bootstrap.servers", &brokers)
-        .set("message.timeout.ms", "5000")
-        .create()
-        .expect("Producer creation error");
-
-    let producer_clone = producer.clone();
     let redis_client_clone = redis_client.clone();
 
     spawn(async move {
-        start_server(producer_clone, addr, redis_client_clone).await;
+        start_server(addr, redis_client_clone).await;
     });
 
     let framework = poise::Framework::builder()
@@ -107,7 +96,6 @@ async fn main() {
                 poise::builtins::register_in_guild(ctx, &framework.options().commands, guild_id).await?;
                 
                 Ok(Data {
-                    kafka_producer: producer,
                     target_guild_id: guild_id,
                     sheets_hub: hub,
                     google_sheet_id: sheet_id,

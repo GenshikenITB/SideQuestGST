@@ -4,7 +4,7 @@ use crate::cache::{get_cached_sheet_data, get_guild_config};
 use crate::{Data, Error};
 use crate::models::{DeletePayload, Division, EditPayload, ProofPayload, QuestCategory, QuestCompleteMode, QuestPayload, RegistrationPayload
                     };
-use crate::kafka::produce_event;
+use crate::events::publish_event;
 use common::{parse_wib, calculate_status, QuestStatus};
 use futures_util::{stream, Stream};
 use futures_util::StreamExt;
@@ -333,7 +333,7 @@ pub async fn create(
         };
 
 
-        produce_event(ctx, "CREATE_QUEST", &payload).await?;
+        publish_event(ctx, "CREATE_QUEST", &payload).await?;
 
         let display_ts = DateTime::parse_from_rfc3339(&schedule_iso)
             .unwrap()
@@ -565,7 +565,7 @@ pub async fn edit(
             platform: final_platform.clone(),
         };
 
-        produce_event(ctx, "EDIT_QUEST", &edit_payload).await?;
+        publish_event(ctx, "EDIT_QUEST", &edit_payload).await?;
 
         let display_ts = DateTime::parse_from_rfc3339(&final_schedule)
             .map(|dt| dt.timestamp())
@@ -652,7 +652,7 @@ pub async fn delete(
         quest_id: quest_id.clone(),
     };
 
-    if let Err(e) = produce_event(ctx, "DELETE_QUEST", &payload).await {
+    if let Err(e) = publish_event(ctx, "DELETE_QUEST", &payload).await {
         ctx.say(format!("❌ Failed to send delete request: {}", e)).await?;
         return Ok(());
     }
@@ -742,10 +742,10 @@ pub async fn take(
             };
 
             if retake {
-                produce_event(ctx, "RETAKE_QUEST", &payload).await?;
+                publish_event(ctx, "RETAKE_QUEST", &payload).await?;
                 ctx.say(format!("✅ Successfully taken the quest `{}`. Remaining slots: {} of {}.", quest_title, max_slots - current_participants, max_slots)).await?;
             } else {
-                produce_event(ctx, "TAKE_QUEST", &payload).await?;
+                publish_event(ctx, "TAKE_QUEST", &payload).await?;
                 ctx.say(format!("✅ Successfully taken the quest `{}`. Remaining slots: {} of {}.", quest_title, max_slots - (current_participants + 1), max_slots)).await?;
             }
         },
@@ -819,7 +819,7 @@ pub async fn drop(
         user_tag: ctx.author().tag(),
     };
 
-    produce_event(ctx, "DROP_QUEST", &payload).await?;
+    publish_event(ctx, "DROP_QUEST", &payload).await?;
 
     ctx.say(format!("✅ Request to drop quest **{}** sucessfully sent. Slot will be returned.", quest_title)).await?;
 
@@ -859,7 +859,7 @@ pub async fn submit(
         proof_url: proof_image.url.clone(),
     };
 
-    produce_event(ctx, "SUBMIT_PROOF", &payload).await?;
+    publish_event(ctx, "SUBMIT_PROOF", &payload).await?;
 
     if let Some(channel_id) = config.proof_channel_id {
         let target_channel = ChannelId::new(channel_id);

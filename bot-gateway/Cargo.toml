@@ -11,10 +11,6 @@ tokio = { version = "1.36", features = ["macros", "rt-multi-thread"] }
 poise = "0.6" 
 serenity = { version = "0.12", features = ["client", "gateway", "rustls_backend", "collector" ]} # Poise 0.6 uses Serenity 0.12
 
-# Kafka Client
-# "cmake-build" ensures librdkafka is built from source within the container
-rdkafka = { version = "0.36", features = ["cmake-build"] }
-
 # Serialization & Utilities
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
@@ -29,4 +25,4 @@ futures-util = "0.3.31"
 
 common = { path = "../common" }
 axum = "0.8.7"
-redis = { version = "0.32.7", features = ["aio", "tokio-comp"] }
+redis = { version = "0.32.7", features = ["aio", "tokio-comp", "streams"] }

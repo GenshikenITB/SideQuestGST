@@ -1,18 +1,18 @@
 # SideQuestGST — Discord Quest Bot
 
-A small Rust-based Discord bot + worker that uses Kafka and Google Sheets to manage quests for a Discord guild.
+A small Rust-based Discord bot + worker that uses Redis Streams and Google Sheets to manage quests for a Discord guild.
 
-This repository contains two services and a Kafka broker configured in `docker-compose.yml`:
+This repository contains two services and a Redis instance configured in `docker-compose.yml`:
 
 - `bot-gateway` — Discord bot service that receives commands and posts messages.
-- `sheet-worker` — background worker that reads/writes Google Sheets and communicates via Kafka.
-- `kafka` — local Apache Kafka used for inter-service messaging (defined in `docker-compose.yml`).
+- `sheet-worker` — background worker that reads/writes Google Sheets and communicates via Redis Streams.
+- `redis` — local Redis used for inter-service messaging (event bus) and bot-side caching.
 
 ## Key features
 
 - Discord command handling (commands live in `bot-gateway/src/commands/`).
 - Google Sheets-backed persistence for quests and stats.
-- Asynchronous processing using Kafka topics.
+- Asynchronous processing using the `quest.events` Redis Stream (consumer group, at-least-once delivery).
 
 ## Quick start (recommended)
 
@@ -29,7 +29,7 @@ cp .env.template .env
 - Download the JSON key and save it as `credentials.json` in the project root (this repo mounts `/app/credentials.json` into containers).
 - Share the Google Sheet with the service account email (give Editor permissions).
 
-3. Start services with Docker Compose (builds images and starts Kafka + services):
+3. Start services with Docker Compose (builds images and starts Redis + services):
 
 ```bash
 docker compose up --build -d
@@ -40,7 +40,7 @@ docker compose up --build -d
 ```bash
 docker compose logs -f bot-gateway
 docker compose logs -f sheet-worker
-docker compose logs -f kafka
+docker compose logs -f redis
 ```
 
 5. To stop and remove containers:
@@ -51,7 +51,7 @@ docker compose down
 
 Notes:
 - `docker-compose.yml` mounts `./credentials.json` into `/app/credentials.json` and sets `GOOGLE_APPLICATION_CREDENTIALS=/app/credentials.json` for containers.
-- Kafka in the compose file exposes the broker to the host on port `59092` and uses `kafka:9093` for inter-service communication inside the compose network.
+- Redis exposes the host on `$REDIS_EXTERNAL_PORT` and both services reach it as `redis://redis:6379` inside the compose network.
 
 ## Environment variables
 
@@ -63,7 +63,7 @@ The repo contains `.env.template` with the required variables. Fill these in `.e
 - `QUEST_GIVER_ID` — role id or other id used by the bot for quest assignments.
 
 Service-specific runtime environment (see `docker-compose.yml`):
-- `KAFKA_BROKERS` — the Kafka broker(s). In compose it's `kafka:9093` for containers.
+- `REDIS_URL` — the Redis instance used for the event stream and cache. In compose it's `redis://redis:6379` for containers.
 - `GOOGLE_APPLICATION_CREDENTIALS` — inside container `/app/credentials.json`.
 - `RUST_LOG` — set logging level (e.g., `info`, `debug`).
 
@@ -71,7 +71,7 @@ Service-specific runtime environment (see `docker-compose.yml`):
 
 Prerequisites:
 - Rust toolchain (rustup/cargo)
-- A running Kafka broker (you can run the `kafka` service from the compose file)
+- A running Redis instance (you can run the `redis` service from the compose file)
 - `credentials.json` placed at project root and `GOOGLE_SHEET_ID` set
 
 Build and run each service directly:
@@ -80,7 +80,7 @@ Build and run each service directly:
 # bot gateway
 cd bot-gateway
 export DISCORD_TOKEN=... # from Discord dev portal
-export KAFKA_BROKERS=kafka:9093
+export REDIS_URL=redis://localhost:6379
 export GOOGLE_SHEET_ID=...
 export GOOGLE_APPLICATION_CREDENTIALS=../credentials.json
 export RUST_LOG=debug
@@ -88,14 +88,14 @@ cargo run --release
 
 # sheet worker (in a separate terminal)
 cd ../sheet-worker
-export KAFKA_BROKERS=kafka:9093
+export REDIS_URL=redis://localhost:6379
 export GOOGLE_SHEET_ID=...
 export GOOGLE_APPLICATION_CREDENTIALS=../credentials.json
 export RUST_LOG=debug
 cargo run --release
 ```
 
-If you run locally without Docker, ensure `KAFKA_BROKERS` points to a reachable Kafka broker. The compose setup is the easiest way to get Kafka locally.
+If you run locally without Docker, ensure `REDIS_URL` points to a reachable Redis instance. The compose setup is the easiest way to get Redis locally.
 
 ## Build Docker images (optional)
 
@@ -115,7 +115,7 @@ docker build -t gst-sheet-worker:local ./sheet-worker
 
 Top-level files and folders:
 
-- `docker-compose.yml` — orchestrates Kafka + services for local development.
+- `docker-compose.yml` — orchestrates Redis + services for local development.
 - `.env.template` — example environment variables.
 - `credentials.json` — (not in repo) Google service account key. Mounts into containers.
 - `bot-gateway/` — Discord bot service (Cargo project).
@@ -140,9 +140,9 @@ Without these steps the worker cannot read/write the spreadsheet.
 
 ## Troubleshooting
 
-- Kafka healthchecks failing:
-  - Make sure nothing else is using the same host port (59092). Use `docker compose logs kafka` to inspect errors.
-  - Compose healthcheck in `docker-compose.yml` waits on Kafka internal listener; allow extra start time if host is slow.
+- Redis connection errors:
+  - Make sure the Redis container is up and `REDIS_URL` points at it (`redis://redis:6379` in compose).
+  - The worker needs the `streams` feature of the `redis` crate to read the event stream; it's already enabled in both `Cargo.toml` files.
 
 - Google Sheets permissions errors:
   - Ensure the service account email has Editor permission on the sheet.

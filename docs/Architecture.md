@@ -12,7 +12,7 @@ Platform ini dirancang untuk mengotomatisasi alur kerja "Side Quest" pada event 
 
 - Discord Framework: `poise` (wrapper di atas `serenity`).
 
-- Message Broker: Apache Kafka (Mode KRaft - tanpa Zookeeper untuk efisiensi).
+- Message Broker: Redis Streams (durability via AOF, consumer groups, at-least-once delivery).
 
 - Database: Google Sheets API v4.
 
@@ -38,7 +38,7 @@ Service ini bertugas sebagai "Front-end" yang berhadapan langsung dengan user.
 
     - Mengirim Embed ke channel pengumuman.
 
-    - Producer: Mengirim event ke Kafka Topic saat ada aksi user.
+    - Producer: Menambahkan event ke `quest.events` Redis Stream saat ada aksi user.
 
 ### B. Sheet Worker Service (`gst-sheet-worker`)
 
@@ -46,17 +46,17 @@ Service ini bertugas sebagai "Back-end" worker.
 
 - Tanggung Jawab:
 
-    - Consumer: Mendengarkan Kafka Topics.
+    - Consumer: Mendengarkan `quest.events` Stream lewat consumer group (XREADGROUP), lalu XACK setelah event diproses.
 
     - Melakukan writing ke Google Spreadsheet.
 
     - Error handling jika API Google Sheets down (retry logic).
 
-## 4. Kafka Topics & Data Flow
+## 4. Redis Stream & Data Flow
 
-Topic: `quest.events`
+Stream: `quest.events`
 
-Semua event dikirim ke topic ini dengan `key` yang berbeda untuk segregasi tipe event.
+Semua event dikirim sebagai satu entry dengan field `data` berisi JSON envelope `EventMessage { event_type, payload }`. Consumer group `sheet_worker_group` membaca entry baru (`>`), memprosesnya, lalu XACK — entry yang belum di-ACK tetap berada di pending list dan akan dikirim ulang saat worker restart (at-least-once).
 
 ### A. Pembuatan Quest (Staff)
 
@@ -70,7 +70,7 @@ Semua event dikirim ke topic ini dengan `key` yang berbeda untuk segregasi tipe 
 
     - Kirim Embed ke channel #quest-board.
 
-    - Produce message ke Kafka:
+    - XADD ke stream `quest.events` (field `data`):
 
     ```JSON
     {
@@ -92,7 +92,7 @@ Semua event dikirim ke topic ini dengan `key` yang berbeda untuk segregasi tipe 
 
 2. Bot: Validasi apakah user CaStaff.
 
-3. Bot: Produce message ke Kafka:
+3. Bot: XADD ke stream `quest.events`:
     ```JSON
     {
     "event_type": "TAKE_QUEST",
@@ -111,7 +111,7 @@ Semua event dikirim ke topic ini dengan `key` yang berbeda untuk segregasi tipe 
 
 2. Bot: Menerima gambar/link bukti.
 
-3. Bot: Produce message ke Kafka:
+3. Bot: XADD ke stream `quest.events`:
 
     ```JSON
     {

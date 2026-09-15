@@ -1,7 +1,7 @@
 use crate::cache::get_cached_sheet_data;
 use crate::{Data, Error};
 use crate::models::NewCommunityPayload;
-use crate::kafka::produce_event;
+use crate::events::publish_event;
 use common::normalize_name;
 
 type Context<'a> = poise::Context<'a, Data, Error>;
@@ -46,7 +46,7 @@ pub async fn register_community(
         leader_id,
     };
 
-    produce_event(ctx, "REGISTER_COMMUNITY", &payload).await?;
+    publish_event(ctx, "REGISTER_COMMUNITY", &payload).await?;
 
     ctx.say(format!("✅ Community **{}** has successfully registered!", name)).await?;
     Ok(())
