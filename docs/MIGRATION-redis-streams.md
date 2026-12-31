@@ -76,6 +76,9 @@ docker compose exec -T redis redis-cli --raw XRANGE quest.events.failed <id> <id
   | docker compose exec -T redis redis-cli -x XADD quest.events '*' data
 ```
 
+Look at the sheet before trying one again: an old `EDIT_QUEST` or `DROP_QUEST`
+overwrites whatever changed since, a `VERIFIED` status too.
+
 ### Looking at the backlog, and skipping it
 
 `XACK` does not remove entries, so `XLEN` is not the backlog.
