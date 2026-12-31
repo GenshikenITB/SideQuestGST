@@ -50,13 +50,13 @@ Service ini bertugas sebagai "Back-end" worker.
 
     - Melakukan writing ke Google Spreadsheet.
 
-    - Error handling jika API Google Sheets down (retry logic).
+    - Error handling jika API Google Sheets down: event yang sama dicoba lagi dengan jeda 2 sampai 60 detik, tanpa XACK.
 
 ## 4. Redis Stream & Data Flow
 
 Stream: `quest.events`
 
-Semua event dikirim sebagai satu entry dengan field `data` berisi JSON envelope `EventMessage { event_type, payload }`. Consumer group `sheet_worker_group` membaca entry baru (`>`), memprosesnya, lalu XACK — entry yang belum di-ACK tetap berada di pending list dan akan dikirim ulang saat worker restart (at-least-once).
+Semua event dikirim sebagai satu entry dengan field `data` berisi JSON envelope `EventMessage { event_type, payload }`. Consumer group `sheet_worker_group` membaca entry baru (`>`), memprosesnya, lalu XACK — entry yang belum di-ACK tetap berada di pending list dan akan dicoba lagi, juga setelah worker restart (at-least-once). Entry yang tidak mungkin diproses (mis. JSON rusak) disalin ke stream `quest.events.failed` sebelum di-ACK. Detail: [MIGRATION-redis-streams.md](MIGRATION-redis-streams.md).
 
 ### A. Pembuatan Quest (Staff)
 
